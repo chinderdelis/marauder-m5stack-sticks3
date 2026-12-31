@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESP32 Marauder web flasher for M5Stack StickS3</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; background: #111; color: #eee; }
+  a { color: #9cf; }
+  section { border: 1px solid #444; border-radius: 8px; padding: 0 1rem 1rem; margin: 1rem 0; }
+  button { font: inherit; padding: .5rem 1rem; cursor: pointer; }
+  code { background: #222; padding: 0 .25rem; border-radius: 4px; }
+  .warn { border-color: #c90; }
+</style>
+</head>
+<body>
+<h1>ESP32 Marauder for M5Stack StickS3</h1>
+<p>Web flasher for version <strong>v1.23.0+sticks3.1</strong>. Unofficial community board-support
+port of <a href="https://github.com/justcallmekoko/ESP32Marauder">ESP32 Marauder</a>, not affiliated
+with or endorsed by Just Call Me Koko, M5Stack or Espressif.</p>
+
+<h2>How to use it</h2>
+<ol>
+  <li>Open this page with <strong>Chrome or Edge on a computer</strong>. Other browsers and phones cannot open the USB port.</li>
+  <li>Connect the StickS3 with a USB <strong>data</strong> cable.</li>
+  <li>Press <strong>Install</strong> below.</li>
+  <li>Pick the serial port of the board, then confirm the installation.
+    If the port does not appear, hold the power button until the green LED blinks and try again.</li>
+  <li>When writing ends, press the power button once. Marauder's menu opens on the screen; KEY1
+    (front) selects, KEY2 (side) moves down.</li>
+</ol>
+
+<section class="warn">
+<h2>Install</h2>
+<p>Writes the firmware to the whole flash and <strong>erases any settings already on the
+board</strong> (from this firmware or any other).
+<a href="https://github.com/chinderdelis/marauder-m5stack-sticks3/blob/main/docs/flashing.md">Make a
+backup first</a> if you want to be able to go back. An update path that keeps existing settings
+will be offered from the next release.</p>
+<p><esp-web-install-button manifest="firmware/manifest-full.json">
+  <button slot="activate">Install</button>
+  <span slot="unsupported">This browser cannot flash. Use Chrome or Edge on a computer.</span>
+  <span slot="not-allowed">Open this page over HTTPS.</span>
+</esp-web-install-button></p>
+</section>
+
+
+<h2>Keys</h2>
+<p>KEY1 (front): short press selects. KEY2 (side): short press moves down. The power button is
+handled by the M5PM1 power chip: one press restarts the board, two presses turn it off.</p>
+
+<h2>What is tested and what is not</h2>
+<p>Display, both keys, boot on battery without USB, Wi-Fi and Bluetooth scanning, attacks, battery
+reading and saved settings were tested on the physical board. microSD (external module only, the
+board has no slot) was not tested — no module was available. Details, including one known upstream
+bug unrelated to this board (some Bluetooth spam payloads reboot the device), are in
+<a href="https://github.com/chinderdelis/marauder-m5stack-sticks3/blob/main/docs/tested-features.md">docs/tested-features.md</a>
+and
+<a href="https://github.com/chinderdelis/marauder-m5stack-sticks3/blob/main/docs/known-issues.md">docs/known-issues.md</a>.</p>
+
+<h2>Caution</h2>
+<p>Scan or test only networks and devices you own or are authorised to test.</p>
+
+<h2>Italiano</h2>
+<p>Apri la pagina con Chrome o Edge su un computer, collega la StickS3 con un cavo USB dati e
+premi <em>Install</em> (cancella le impostazioni già presenti sulla scheda). Se la porta non
+compare, tieni premuto il tasto di accensione finché il LED verde lampeggia. Alla fine premi il
+tasto una volta: si apre il menu di Marauder sullo schermo.</p>
+
+<p>M5Stack StickS3 board support and this web flasher by
+<a href="https://github.com/chinderdelis">chinderdelis</a>. ESP32 Marauder is developed by
+<a href="https://github.com/justcallmekoko">Just Call Me Koko</a> and contributors.</p>
+
+<p>Source, patches and license (MIT):
+<a href="https://github.com/chinderdelis/marauder-m5stack-sticks3">github.com/chinderdelis/marauder-m5stack-sticks3</a></p>
+</body>
+</html>

@@ -1,0 +1,8 @@
+ESP32Marauder-src/
+dist/
+backups/
+*.bin
+*.elf
+*.map
+__pycache__/
+.wrangler/

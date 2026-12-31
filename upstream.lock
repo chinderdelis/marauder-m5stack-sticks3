@@ -1,0 +1,15 @@
+# Locked upstream reference for this port.
+# Re-generate the patch series against a newer commit with:
+#   git format-patch --no-signature -o patches <new-commit>..<new-commit>^{/Add M5Stack StickS3}
+# after rebasing the working branch in the source checkout.
+repository: justcallmekoko/ESP32Marauder
+branch: develop
+commit: 52b7e1dbb9abdcd62a1264a942153b5d552c1420
+commit_date: 2026-12-30T16:33:09Z
+toolchain:
+  arduino_esp32_core: 3.3.4
+  tft_espi: V2.5.34
+  nimble_arduino: 2.3.8
+board_fqbn:
+  factory: "esp32:esp32:esp32s3:PartitionScheme=min_spiffs,FlashSize=8M,PSRAM=disabled,CDCOnBoot=cdc"
+tft_setup_header: User_Setup_marauder_m5sticks3.h

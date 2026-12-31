@@ -1,0 +1,671 @@
+From 8f1372d7528c1d7a92891adb4f20a56afc1c500c Mon Sep 17 00:00:00 2001
+From: chinderdelis <chinderdelis@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 10:08:16 +0100
+Subject: [PATCH] Add M5Stack StickS3 board support
+
+Add the MARAUDER_M5STICKS3 target: ST7789 display, two-button navigation,
+M5PM1 power-up and battery reading, and an external SPI SD module on the
+Hat2-Bus (SCK 5, MISO 4, MOSI 6, CS 7). Register the board in the
+installer and build workflows.
+---
+ .github/workflows/build_parallel.yml |   1 +
+ .github/workflows/nightly_build.yml  |   1 +
+ User_Setup_Select.h                  |   1 +
+ User_Setup_marauder_m5sticks3.h      |  31 +++++++
+ esp32_marauder/BatteryInterface.cpp  |  18 ++++
+ esp32_marauder/BatteryInterface.h    |   5 ++
+ esp32_marauder/M5PM1.cpp             |  62 +++++++++++++
+ esp32_marauder/M5PM1.h               |  32 +++++++
+ esp32_marauder/MenuFunctions.cpp     |   4 +-
+ esp32_marauder/SDInterface.cpp       |   6 +-
+ esp32_marauder/SDInterface.h         |   2 +-
+ esp32_marauder/configs.h             | 130 ++++++++++++++++++++++++++-
+ esp32_marauder/esp32_marauder.ino    |   5 ++
+ installer/targets.json               |   9 ++
+ tools/test_installer_manifest.py     |   6 +-
+ tools/test_m5sticks3_hardware.py     |  47 ++++++++++
+ tools/test_release_notes.py          |   2 +-
+ 17 files changed, 348 insertions(+), 14 deletions(-)
+ create mode 100644 User_Setup_marauder_m5sticks3.h
+ create mode 100644 esp32_marauder/M5PM1.cpp
+ create mode 100644 esp32_marauder/M5PM1.h
+ create mode 100644 tools/test_m5sticks3_hardware.py
+
+diff --git a/.github/workflows/build_parallel.yml b/.github/workflows/build_parallel.yml
+index 7ee051e..b0736f3 100644
+--- a/.github/workflows/build_parallel.yml
++++ b/.github/workflows/build_parallel.yml
+@@ -35,6 +35,7 @@ jobs:
+           - { name: "Marauder Dev Board Pro",        flag: "MARAUDER_DEV_BOARD_PRO",   fbqn: "esp32:esp32:d32:PartitionScheme=min_spiffs",                                                    file_name: "marauder_dev_board_pro",  tft: false, tft_file: "",                                   build_dir: "d32",                        addr: "0x1000",   idf_ver: "3.3.4",    nimble_ver: "2.3.8",   esp_async: "bigbrodude6119/ESPAsyncWebServer",    esp_async_ver: "master" }
+           - { name: "M5StickCPlus",                  flag: "MARAUDER_M5STICKC",        fbqn: "esp32:esp32:m5stack_stickc_plus:PartitionScheme=min_spiffs",                                              file_name: "m5stickc_plus",           tft: true,  tft_file: "User_Setup_marauder_m5stickc.h",     build_dir: "m5stack_stickc_plus",        addr: "0x1000",   idf_ver: "3.3.4",   nimble_ver: "2.3.8",    esp_async: "bigbrodude6119/ESPAsyncWebServer",    esp_async_ver: "master" }
+           - { name: "M5StickCPlus 2",                flag: "MARAUDER_M5STICKCP2",      fbqn: "esp32:esp32:m5stack_stickc_plus2:PartitionScheme=min_spiffs",                                              file_name: "m5stickc_plus2",          tft: true,  tft_file: "User_Setup_marauder_m5stickcp2.h",   build_dir: "m5stack_stickc_plus2",       addr: "0x1000",   idf_ver: "3.3.4",   nimble_ver: "2.3.8",    esp_async: "bigbrodude6119/ESPAsyncWebServer",    esp_async_ver: "master" }
++          - { name: "M5StickS3",               flag: "MARAUDER_M5STICKS3",   fbqn: "esp32:esp32:esp32s3:PartitionScheme=min_spiffs,FlashSize=8M,PSRAM=disabled",                    file_name: "m5sticks3",         tft: true,  tft_file: "User_Setup_marauder_m5sticks3.h",  build_dir: "esp32s3",                addr: "0x1000",   idf_ver: "3.3.4",    nimble_ver: "2.3.8",    esp_async: "bigbrodude6119/ESPAsyncWebServer",    esp_async_ver: "master" }
+           - { name: "M5Stack Core2 for AWS",         flag: "MARAUDER_M5STACK_CORE2_AWS", fbqn: "esp32:esp32:m5stack_core2:PartitionScheme=default",                                           file_name: "m5stack_core2_aws",       tft: true,  tft_file: "User_Setup_m5stack_core2_aws.h",       build_dir: "m5stack_core2",             addr: "0x1000",   idf_ver: "3.3.4",    nimble_ver: "2.3.8",    esp_async: "bigbrodude6119/ESPAsyncWebServer",    esp_async_ver: "master" }
+           - { name: "Rev Feather",                   flag: "MARAUDER_REV_FEATHER",     fbqn: "esp32:esp32:esp32s2:PartitionScheme=min_spiffs,FlashSize=4M,PSRAM=enabled",                     file_name: "rev_feather",             tft: true,  tft_file: "User_Setup_marauder_rev_feather.h",  build_dir: "esp32s2",                    addr: "0x1000",   idf_ver: "2.0.11",   nimble_ver: "1.3.8",    esp_async: "bigbrodude6119/ESPAsyncWebServer",    esp_async_ver: "master" }
+           - { name: "Marauder v7",                   flag: "MARAUDER_V7",              fbqn: "esp32:esp32:d32:PartitionScheme=min_spiffs",                                                    file_name: "marauder_v7",             tft: true,  tft_file: "User_Setup_dual_nrf24.h",            build_dir: "d32",                        addr: "0x1000",   idf_ver: "3.3.4",    nimble_ver: "2.3.8",   esp_async: "bigbrodude6119/ESPAsyncWebServer",    esp_async_ver: "master" }
+diff --git a/.github/workflows/nightly_build.yml b/.github/workflows/nightly_build.yml
+index 53f3d43..4721111 100644
+--- a/.github/workflows/nightly_build.yml
++++ b/.github/workflows/nightly_build.yml
+@@ -94,6 +94,7 @@ jobs:
+           - { name: "Marauder Dev Board Pro",        flag: "MARAUDER_DEV_BOARD_PRO",   fbqn: "esp32:esp32:d32:PartitionScheme=min_spiffs",                                                    file_name: "marauder_dev_board_pro",  tft: false, tft_file: "",                                   build_dir: "d32",                        addr: "0x1000",   idf_ver: "3.3.4",    nimble_ver: "2.3.8",   esp_async: "bigbrodude6119/ESPAsyncWebServer",    esp_async_ver: "master" }
+           - { name: "M5StickCPlus",                  flag: "MARAUDER_M5STICKC",        fbqn: "esp32:esp32:m5stack_stickc_plus:PartitionScheme=min_spiffs",                                              file_name: "m5stickc_plus",           tft: true,  tft_file: "User_Setup_marauder_m5stickc.h",     build_dir: "m5stack_stickc_plus",        addr: "0x1000",   idf_ver: "3.3.4",   nimble_ver: "2.3.8",    esp_async: "bigbrodude6119/ESPAsyncWebServer",    esp_async_ver: "master" }
+           - { name: "M5StickCPlus 2",                flag: "MARAUDER_M5STICKCP2",      fbqn: "esp32:esp32:m5stack_stickc_plus2:PartitionScheme=min_spiffs",                                              file_name: "m5stickc_plus2",          tft: true,  tft_file: "User_Setup_marauder_m5stickcp2.h",   build_dir: "m5stack_stickc_plus2",       addr: "0x1000",   idf_ver: "3.3.4",   nimble_ver: "2.3.8",    esp_async: "bigbrodude6119/ESPAsyncWebServer",    esp_async_ver: "master" }
++          - { name: "M5StickS3",               flag: "MARAUDER_M5STICKS3",   fbqn: "esp32:esp32:esp32s3:PartitionScheme=min_spiffs,FlashSize=8M,PSRAM=disabled",                    file_name: "m5sticks3",         tft: true,  tft_file: "User_Setup_marauder_m5sticks3.h",  build_dir: "esp32s3",                addr: "0x1000",   idf_ver: "3.3.4",    nimble_ver: "2.3.8",    esp_async: "bigbrodude6119/ESPAsyncWebServer",    esp_async_ver: "master" }
+           - { name: "M5Stack Core2 for AWS",         flag: "MARAUDER_M5STACK_CORE2_AWS", fbqn: "esp32:esp32:m5stack_core2:PartitionScheme=default",                                           file_name: "m5stack_core2_aws",       tft: true,  tft_file: "User_Setup_m5stack_core2_aws.h",       build_dir: "m5stack_core2",             addr: "0x1000",   idf_ver: "3.3.4",    nimble_ver: "2.3.8",    esp_async: "bigbrodude6119/ESPAsyncWebServer",    esp_async_ver: "master" }
+           - { name: "Rev Feather",                   flag: "MARAUDER_REV_FEATHER",     fbqn: "esp32:esp32:esp32s2:PartitionScheme=min_spiffs,FlashSize=4M,PSRAM=enabled",                     file_name: "rev_feather",             tft: true,  tft_file: "User_Setup_marauder_rev_feather.h",  build_dir: "esp32s2",                    addr: "0x1000",   idf_ver: "2.0.11",   nimble_ver: "1.3.8",    esp_async: "bigbrodude6119/ESPAsyncWebServer",    esp_async_ver: "master" }
+           - { name: "Marauder v7",                   flag: "MARAUDER_V7",              fbqn: "esp32:esp32:d32:PartitionScheme=min_spiffs",                                                    file_name: "marauder_v7",             tft: true,  tft_file: "User_Setup_dual_nrf24.h",            build_dir: "d32",                        addr: "0x1000",   idf_ver: "3.3.4",    nimble_ver: "2.3.8",   esp_async: "bigbrodude6119/ESPAsyncWebServer",    esp_async_ver: "master" }
+diff --git a/User_Setup_Select.h b/User_Setup_Select.h
+index de888d4..90c93be 100644
+--- a/User_Setup_Select.h
++++ b/User_Setup_Select.h
+@@ -37,6 +37,7 @@
+ //#include <User_Setup_cyd_2usb.h>
+ //#include <User_Setup_marauder_m5cardputer.h>
+ //#include <User_Setup_marauder_m5cardputer_adv.h>
++//#include <User_Setup_marauder_m5sticks3.h>
+ //#include <User_Setup_cyd_3_5_inch.h>
+ //#include <User_Setup_marauder_pancake.h>
+ //#include <User_Setup_ws_c5_35.h>
+diff --git a/User_Setup_marauder_m5sticks3.h b/User_Setup_marauder_m5sticks3.h
+new file mode 100644
+index 0000000..66553c7
+--- /dev/null
++++ b/User_Setup_marauder_m5sticks3.h
+@@ -0,0 +1,31 @@
++#define USER_SETUP_INFO "User_Setup"
++
++// M5Stack StickS3: ST7789P3 135x240
++#define CGRAM_OFFSET
++#define ST7789_2_DRIVER
++#define TFT_RGB_ORDER TFT_RGB
++#define TFT_WIDTH  135
++#define TFT_HEIGHT 240
++
++#define TFT_BACKLIGHT_ON HIGH
++#define TFT_BL   38
++#define TFT_RST  21
++#define TFT_DC   45
++#define TFT_MOSI 39
++#define TFT_SCLK 40
++#define TFT_CS   41
++#define TOUCH_CS -1
++
++#define LOAD_GLCD
++#define LOAD_FONT2
++#define LOAD_FONT4
++#define LOAD_FONT6
++#define LOAD_FONT7
++#define LOAD_FONT8
++#define LOAD_GFXFF
++#define SMOOTH_FONT
++
++#define SPI_FREQUENCY       20000000
++#define SPI_READ_FREQUENCY  20000000
++#define SPI_TOUCH_FREQUENCY  2500000
++#define USE_HSPI_PORT
+diff --git a/esp32_marauder/BatteryInterface.cpp b/esp32_marauder/BatteryInterface.cpp
+index ae2363b..44d2c2f 100644
+--- a/esp32_marauder/BatteryInterface.cpp
++++ b/esp32_marauder/BatteryInterface.cpp
+@@ -51,6 +51,14 @@ void BatteryInterface::RunSetup() {
+ 
+         Wire.begin(I2C_SDA, I2C_SCL);
+ 
++        #ifdef HAS_M5PM1
++          if (m5pm1BatteryMillivolts() >= 0) {
++            Serial.println(F("Detected M5PM1"));
++            this->has_m5pm1 = true;
++            this->i2c_supported = true;
++          }
++        #endif
++
+         #ifdef HAS_IP5306
+           Wire.beginTransmission(IP5306_ADDR);
+           error = Wire.endTransmission();
+@@ -103,6 +111,16 @@ int8_t BatteryInterface::getBatteryLevel() {
+       }
+     #endif
+ 
++    #ifdef HAS_M5PM1
++      if (this->has_m5pm1) {
++        int voltage_mv = m5pm1BatteryMillivolts();
++        if (voltage_mv < 0) return -1;
++        if (voltage_mv <= 3300) return 0;
++        if (voltage_mv >= 4150) return 100;
++        return (int8_t)(((voltage_mv - 3300) * 100) / 850);
++      }
++    #endif
++
+     #ifdef HAS_IP5306
+       if (this->has_ip5306) {
+         Wire.beginTransmission(IP5306_ADDR);
+diff --git a/esp32_marauder/BatteryInterface.h b/esp32_marauder/BatteryInterface.h
+index 33506fb..877d90a 100644
+--- a/esp32_marauder/BatteryInterface.h
++++ b/esp32_marauder/BatteryInterface.h
+@@ -18,6 +18,10 @@
+   #include "XPowersLib.h"
+ #endif
+ 
++#ifdef HAS_M5PM1
++  #include "M5PM1.h"
++#endif
++
+ #ifdef HAS_AXP192
+   #include "AXP192.h"
+   AXP192 axp192_obj;
+@@ -61,6 +65,7 @@ class BatteryInterface {
+     bool has_axp2101_gauge = false;
+     bool has_axp2101 = false;
+     bool has_adc_battery = false;
++    bool has_m5pm1 = false;
+ 
+     BatteryInterface();
+ 
+diff --git a/esp32_marauder/M5PM1.cpp b/esp32_marauder/M5PM1.cpp
+new file mode 100644
+index 0000000..e992697
+--- /dev/null
++++ b/esp32_marauder/M5PM1.cpp
+@@ -0,0 +1,62 @@
++#include "M5PM1.h"
++
++#ifdef HAS_M5PM1
++
++#include <Wire.h>
++
++static int m5pm1Read(uint8_t reg) {
++  Wire.beginTransmission(M5PM1_ADDR);
++  Wire.write(reg);
++  if (Wire.endTransmission(false) != 0 || Wire.requestFrom(M5PM1_ADDR, 1) != 1)
++    return -1;
++  return Wire.read();
++}
++
++static bool m5pm1Write(uint8_t reg, uint8_t value) {
++  Wire.beginTransmission(M5PM1_ADDR);
++  Wire.write(reg);
++  Wire.write(value);
++  return Wire.endTransmission() == 0;
++}
++
++static bool m5pm1Update(uint8_t reg, uint8_t clear_mask, uint8_t set_mask) {
++  int value = m5pm1Read(reg);
++  if (value < 0)
++    return false;
++  return m5pm1Write(reg, (value & ~clear_mask) | set_mask);
++}
++
++bool m5pm1PowerInit() {
++  Wire.begin(I2C_SDA, I2C_SCL, 100000);
++
++  // The chip sleeps when the bus is idle and drops the first transaction.
++  bool found = false;
++  for (uint8_t attempt = 0; attempt < 10 && !found; attempt++) {
++    found = m5pm1Write(M5PM1_REG_I2C_CFG, 0x00);  // keep I2C awake
++    if (!found)
++      delay(20);
++  }
++  if (!found)
++    return false;
++
++  bool ok = m5pm1Write(M5PM1_REG_WDT_CNT, 0x00);
++  // Charger, DCDC and LDO on. The 5 V boost output is left as it is.
++  ok &= m5pm1Update(M5PM1_REG_PWR_CFG, 0x00, 0x07);
++  // PM1 GPIO2 powers the LCD: plain GPIO, push-pull output, high.
++  ok &= m5pm1Update(M5PM1_REG_GPIO_FUNC, 0x30, 0x00);
++  ok &= m5pm1Update(M5PM1_REG_GPIO_MODE, 0x00, 0x04);
++  ok &= m5pm1Update(M5PM1_REG_GPIO_DRV, 0x04, 0x00);
++  ok &= m5pm1Update(M5PM1_REG_GPIO_OUT, 0x00, 0x04);
++  delay(100);
++  return ok;
++}
++
++int m5pm1BatteryMillivolts() {
++  int low = m5pm1Read(M5PM1_REG_VBAT_L);
++  int high = m5pm1Read(M5PM1_REG_VBAT_L + 1);
++  if (low < 0 || high < 0)
++    return -1;
++  return (high << 8) | low;
++}
++
++#endif  // HAS_M5PM1
+diff --git a/esp32_marauder/M5PM1.h b/esp32_marauder/M5PM1.h
+new file mode 100644
+index 0000000..60623c8
+--- /dev/null
++++ b/esp32_marauder/M5PM1.h
+@@ -0,0 +1,32 @@
++#pragma once
++
++#ifndef M5PM1_h
++#define M5PM1_h
++
++#include <Arduino.h>
++
++#include "configs.h"
++
++#ifdef HAS_M5PM1
++
++// M5Stack M5PM1 power management chip (StickS3). Only what Marauder needs:
++// power up the peripheral rails and the LCD, and read the battery voltage.
++#define M5PM1_ADDR          0x6E
++#define M5PM1_REG_PWR_CFG   0x06
++#define M5PM1_REG_I2C_CFG   0x09
++#define M5PM1_REG_WDT_CNT   0x0A
++#define M5PM1_REG_GPIO_MODE 0x10
++#define M5PM1_REG_GPIO_OUT  0x11
++#define M5PM1_REG_GPIO_DRV  0x13
++#define M5PM1_REG_GPIO_FUNC 0x16
++#define M5PM1_REG_VBAT_L    0x22
++
++// Returns false if the chip does not answer.
++bool m5pm1PowerInit();
++
++// Battery voltage in millivolts, or -1 if the read fails.
++int m5pm1BatteryMillivolts();
++
++#endif  // HAS_M5PM1
++
++#endif  // M5PM1_h
+diff --git a/esp32_marauder/MenuFunctions.cpp b/esp32_marauder/MenuFunctions.cpp
+index 542ba20..e0ba86d 100644
+--- a/esp32_marauder/MenuFunctions.cpp
++++ b/esp32_marauder/MenuFunctions.cpp
+@@ -1457,7 +1457,7 @@ void MenuFunctions::updateStatusBar()
+ 
+   bool status_changed = false;
+ 
+-  #if defined(MARAUDER_MINI) || defined(MARAUDER_M5STICKC) || defined(MARAUDER_REV_FEATHER) || defined(MARAUDER_CARDPUTER) || defined(MARAUDER_CARDPUTER_ADV) || defined(MARAUDER_MINI_V3)
++  #if defined(MARAUDER_MINI) || defined(MARAUDER_M5STICKC) || defined(MARAUDER_M5STICKS3) || defined(MARAUDER_REV_FEATHER) || defined(MARAUDER_CARDPUTER) || defined(MARAUDER_CARDPUTER_ADV) || defined(MARAUDER_MINI_V3)
+     display_obj.tft.setFreeFont(NULL);
+   #endif
+ 
+@@ -1513,7 +1513,7 @@ void MenuFunctions::updateStatusBar()
+     wifi_scan_obj.old_channel = current_channel;
+     #if defined(MARAUDER_POOM)
+       display_obj.tft.fillRect(0, 0, 44, STATUS_BAR_WIDTH, STATUSBAR_COLOR);
+-    #elif defined(MARAUDER_MINI) || defined(MARAUDER_M5STICKC) || defined(MARAUDER_REV_FEATHER) || defined(MARAUDER_CARDPUTER) || defined(MARAUDER_CARDPUTER_ADV) || defined(MARAUDER_MINI_V3)
++    #elif defined(MARAUDER_MINI) || defined(MARAUDER_M5STICKC) || defined(MARAUDER_M5STICKS3) || defined(MARAUDER_REV_FEATHER) || defined(MARAUDER_CARDPUTER) || defined(MARAUDER_CARDPUTER_ADV) || defined(MARAUDER_MINI_V3)
+       display_obj.tft.fillRect(TFT_WIDTH/4, 0, CHAR_WIDTH * 6, STATUS_BAR_WIDTH, STATUSBAR_COLOR);
+     #elif defined(HAS_DUAL_BAND)
+       display_obj.tft.fillRect(50, 0, (CHAR_WIDTH / 2) * 8, STATUS_BAR_WIDTH, STATUSBAR_COLOR);
+diff --git a/esp32_marauder/SDInterface.cpp b/esp32_marauder/SDInterface.cpp
+index 8b89a2b..29f2961 100644
+--- a/esp32_marauder/SDInterface.cpp
++++ b/esp32_marauder/SDInterface.cpp
+@@ -138,7 +138,7 @@ bool SDInterface::initSD() {
+     pinMode(SD_CS, OUTPUT);
+ 
+     delay(10);
+-    #if (defined(MARAUDER_M5STICKC)) || (defined(HAS_CYD_TOUCH)) || (defined(MARAUDER_CARDPUTER)) || (defined(MARAUDER_CARDPUTER_ADV))
++    #if (defined(MARAUDER_M5STICKC)) || (defined(HAS_CYD_TOUCH)) || (defined(MARAUDER_CARDPUTER)) || (defined(MARAUDER_CARDPUTER_ADV)) || (defined(MARAUDER_M5STICKS3))
+       /* Set up SPI SD Card using external pin header
+       StickCPlus Header - SPI SD Card Reader
+                   3v3   -   3v3
+@@ -150,12 +150,12 @@ bool SDInterface::initSD() {
+       */
+       #if defined(MARAUDER_M5STICKC)
+         enum { SPI_SCK = 0, SPI_MISO = 36, SPI_MOSI = 26 };
+-      #elif defined(HAS_CYD_TOUCH) || defined(MARAUDER_CARDPUTER) || defined(MARAUDER_CARDPUTER_ADV) || defined(HAS_SEPARATE_SD)
++      #elif defined(HAS_CYD_TOUCH) || defined(MARAUDER_CARDPUTER) || defined(MARAUDER_CARDPUTER_ADV) || defined(MARAUDER_M5STICKS3) || defined(HAS_SEPARATE_SD)
+         enum { SPI_SCK = SD_SCK, SPI_MISO = SD_MISO, SPI_MOSI = SD_MOSI };
+       #else
+         enum { SPI_SCK = 0, SPI_MISO = 36, SPI_MOSI = 26 };
+       #endif
+-      #if !defined(MARAUDER_CARDPUTER) && !defined(MARAUDER_CARDPUTER_ADV)
++      #if !defined(MARAUDER_CARDPUTER) && !defined(MARAUDER_CARDPUTER_ADV) && !defined(MARAUDER_M5STICKS3)
+         this->spiExt = new SPIClass();
+       #else
+         this->spiExt = new SPIClass(FSPI);
+diff --git a/esp32_marauder/SDInterface.h b/esp32_marauder/SDInterface.h
+index a532302..6190013 100644
+--- a/esp32_marauder/SDInterface.h
++++ b/esp32_marauder/SDInterface.h
+@@ -44,7 +44,7 @@ struct SDDirectoryEntry {
+ class SDInterface {
+ 
+   private:
+-  #if (defined(MARAUDER_M5STICKC) || defined(HAS_CYD_TOUCH) || defined(MARAUDER_CARDPUTER) || defined(MARAUDER_CARDPUTER_ADV))
++  #if (defined(MARAUDER_M5STICKC) || defined(HAS_CYD_TOUCH) || defined(MARAUDER_CARDPUTER) || defined(MARAUDER_CARDPUTER_ADV) || defined(MARAUDER_M5STICKS3))
+     SPIClass *spiExt;
+   #elif defined(HAS_C5_SD)
+     SPIClass* _spi;
+diff --git a/esp32_marauder/configs.h b/esp32_marauder/configs.h
+index 4a57cc5..fa2e240 100644
+--- a/esp32_marauder/configs.h
++++ b/esp32_marauder/configs.h
+@@ -15,6 +15,7 @@
+   //// BOARD TARGETS
+   //#define MARAUDER_M5STICKC
+   //#define MARAUDER_M5STICKCP2
++  //#define MARAUDER_M5STICKS3
+   //#define MARAUDER_M5STACK_CORE2_AWS
+   //#define MARAUDER_MINI
+   //#define MARAUDER_V4
+@@ -87,6 +88,8 @@
+     #define HARDWARE_NAME "M5Stick-C Plus"
+   #elif defined(MARAUDER_M5STICKCP2)
+     #define HARDWARE_NAME "M5Stick-C Plus2"
++  #elif defined(MARAUDER_M5STICKS3)
++    #define HARDWARE_NAME "M5Stick S3"
+   #elif defined(MARAUDER_M5STACK_CORE2_AWS)
+     #define HARDWARE_NAME "M5Stack Core2 for AWS"
+   #elif defined(MARAUDER_CARDPUTER)
+@@ -189,7 +192,7 @@
+       defined(MARAUDER_CARDPUTER) || defined(MARAUDER_CARDPUTER_ADV) || \
+       defined(MARAUDER_V8) || defined(MARAUDER_PANCAKE) || \
+       defined(MARAUDER_MINI_V3) || defined(MARAUDER_M5_NANO_C6) || \
+-      defined(MARAUDER_POOM)
++      defined(MARAUDER_POOM) || defined(MARAUDER_M5STICKS3)
+     #define HAS_CSI_MOTION
+   #endif
+ 
+@@ -198,7 +201,7 @@
+       defined(MARAUDER_CARDPUTER_ADV) || defined(MARAUDER_M5STICKC) || \
+       defined(MARAUDER_M5STICKCP2) || defined(MARAUDER_MINI) || \
+       defined(MARAUDER_M5STACK_CORE2_AWS) || \
+-      defined(MARAUDER_REV_FEATHER)
++      defined(MARAUDER_REV_FEATHER) || defined(MARAUDER_M5STICKS3)
+     #define HAS_CSI_BUTTON_CONTROLS
+   #endif
+ 
+@@ -225,6 +228,21 @@
+     #define HAS_DIRECT_UPLOAD
+   #endif
+ 
++  #ifdef MARAUDER_M5STICKS3
++    #define HAS_BATTERY
++    #define HAS_M5PM1
++    #define HAS_BT
++    #define HAS_BUTTONS
++    #define HAS_SCREEN
++    #define HAS_MINI_SCREEN
++    #define HAS_SD // External module on the Hat2-Bus
++    #define USE_SD
++    #define HAS_TEMP_SENSOR
++    #define HAS_NIMBLE_2
++    #define HAS_IDF_3
++    #define HAS_DIRECT_UPLOAD
++  #endif
++
+   #if defined(MARAUDER_M5STACK_CORE2_AWS)
+     #define HAS_BT
+     #define HAS_BUTTONS
+@@ -904,6 +922,24 @@
+       #define D_PULL true
+     #endif
+ 
++    #ifdef MARAUDER_M5STICKS3
++      // Two buttons, same navigation as the M5StickC Plus
++      #define L_BTN -1
++      #define C_BTN 11 // KEY1
++      #define U_BTN -1
++      #define R_BTN -1
++      #define D_BTN 12 // KEY2
++
++      #define HAS_D
++      #define HAS_C
++
++      #define L_PULL true
++      #define C_PULL true
++      #define U_PULL true
++      #define R_PULL true
++      #define D_PULL true
++    #endif
++
+     #ifdef MARAUDER_M5STACK_CORE2_AWS
+       // The Core2 exposes three capacitive zones below the visible LCD. They
+       // are sampled by Display and intentionally have no GPIO assignment.
+@@ -1382,6 +1418,80 @@
+ 
+     #endif
+ 
++    #ifdef MARAUDER_M5STICKS3
++      #define CHAN_PER_PAGE 7
++
++      #define SCREEN_CHAR_WIDTH 40
++      #define TFT_MOSI 39
++      #define TFT_SCLK 40
++      #define TFT_CS 41
++      #define TFT_DC 45
++      #define TFT_RST 21
++      #define TFT_BL 38
++      #define TOUCH_CS -1
++
++      #define SCREEN_BUFFER
++
++      #define MAX_SCREEN_BUFFER 9
++
++      #define BANNER_TEXT_SIZE 1
++
++      #ifndef TFT_WIDTH
++        #define TFT_WIDTH 135
++      #endif
++
++      #ifndef TFT_HEIGHT
++        #define TFT_HEIGHT 240
++      #endif
++
++      #define GRAPH_VERT_LIM TFT_HEIGHT/2 - 1
++
++      #define EXT_BUTTON_WIDTH 0
++
++      #define SCREEN_ORIENTATION 0
++
++      #define CHAR_WIDTH 6
++      #define SCREEN_WIDTH TFT_HEIGHT // Originally 240
++      #define SCREEN_HEIGHT TFT_WIDTH // Originally 320
++      #define HEIGHT_1 TFT_WIDTH
++      #define WIDTH_1 TFT_WIDTH
++      #define STANDARD_FONT_CHAR_LIMIT (TFT_WIDTH/6) // number of characters on a single line with normal font
++      #define TEXT_HEIGHT (TFT_HEIGHT/10) // Height of text to be printed and scrolled
++      #define BOT_FIXED_AREA 0 // Number of lines in bottom fixed area (lines counted from bottom of screen)
++      #define TOP_FIXED_AREA 48 // Number of lines in top fixed area (lines counted from top of screen)
++      #define YMAX TFT_HEIGHT // Bottom of screen area
++      #define minimum(a,b)     (((a) < (b)) ? (a) : (b))
++      //#define MENU_FONT NULL
++      #define MENU_FONT &FreeMono9pt7b // Winner
++      //#define MENU_FONT &FreeMonoBold9pt7b
++      //#define MENU_FONT &FreeSans9pt7b
++      //#define MENU_FONT &FreeSansBold9pt7b
++      #define BUTTON_SCREEN_LIMIT 6
++      #define BUTTON_ARRAY_LEN BUTTON_SCREEN_LIMIT
++      #define STATUS_BAR_WIDTH (TFT_HEIGHT/16)
++      #define LVGL_TICK_PERIOD 6
++
++      #define FRAME_X 100
++      #define FRAME_Y 64
++      #define FRAME_W 120
++      #define FRAME_H 50
++
++      // Red zone size
++      #define REDBUTTON_X FRAME_X
++      #define REDBUTTON_Y FRAME_Y
++      #define REDBUTTON_W (FRAME_W/2)
++      #define REDBUTTON_H FRAME_H
++
++      // Green zone size
++      #define GREENBUTTON_X (REDBUTTON_X + REDBUTTON_W)
++      #define GREENBUTTON_Y FRAME_Y
++      #define GREENBUTTON_W (FRAME_W/2)
++      #define GREENBUTTON_H FRAME_H
++
++      #define STATUSBAR_COLOR 0x4A49
++
++    #endif
++
+     #if defined(MARAUDER_CARDPUTER) || defined(MARAUDER_CARDPUTER_ADV)
+       #define CHAN_PER_PAGE 14
+ 
+@@ -2745,7 +2855,7 @@
+     #define BUTTON_PADDING 10
+   #endif
+ 
+-  #ifdef MARAUDER_M5STICKC
++  #if defined(MARAUDER_M5STICKC) || defined(MARAUDER_M5STICKS3)
+     #define BANNER_TIME 50
+     
+     #define COMMAND_PREFIX "!"
+@@ -2870,6 +2980,14 @@
+       #define SD_CS -1
+     #endif
+ 
++    // No slot on the board: SD module on the Hat2-Bus
++    #ifdef MARAUDER_M5STICKS3
++      #define SD_CS   7
++      #define SD_SCK  5
++      #define SD_MISO 4
++      #define SD_MOSI 6
++    #endif
++
+     #if defined(MARAUDER_M5STACK_CORE2_AWS)
+       #define SD_CS 4
+       #define SD_SCK 18
+@@ -2990,7 +3108,7 @@
+ 
+   //// MEMORY LOWER LIMIT STUFF
+   // These values are in bytes
+-  #ifdef MARAUDER_M5STICKC
++  #if defined(MARAUDER_M5STICKC) || defined(MARAUDER_M5STICKS3)
+     #define MEM_LOWER_LIM 10000
+   #elif defined(MARAUDER_M5STACK_CORE2_AWS)
+     #define MEM_LOWER_LIM 10000
+@@ -3211,6 +3329,10 @@
+       #define I2C_SDA 33
+       #define I2C_SCL 22
+ 
++    #elif defined(MARAUDER_M5STICKS3)
++      #define I2C_SDA 47
++      #define I2C_SCL 48
++
+     #elif defined(MARAUDER_M5STACK_CORE2_AWS)
+       #define I2C_SDA 21
+       #define I2C_SCL 22
+diff --git a/esp32_marauder/esp32_marauder.ino b/esp32_marauder/esp32_marauder.ino
+index b5ca37d..ad19c5c 100644
+--- a/esp32_marauder/esp32_marauder.ino
++++ b/esp32_marauder/esp32_marauder.ino
+@@ -348,6 +348,11 @@ void setup()
+     delay(100);
+   #endif
+ 
++  #ifdef HAS_M5PM1 // The LCD stays unpowered until the PMIC enables it
++    if (!m5pm1PowerInit())
++      Serial.println(F("M5PM1 init failed"));
++  #endif
++
+   #if defined(MARAUDER_M5STICKCP2) // Prevent StickCP2 from turning off when disconnect USB cable
+     pinMode(POWER_HOLD_PIN, OUTPUT);
+     digitalWrite(POWER_HOLD_PIN, HIGH);
+diff --git a/installer/targets.json b/installer/targets.json
+index 531ec76..77a07c8 100644
+--- a/installer/targets.json
++++ b/installer/targets.json
+@@ -102,6 +102,15 @@
+       "chipFamily": "ESP32",
+       "esptoolChip": "esp32"
+     },
++    {
++      "id": "m5sticks3",
++      "displayName": "M5StickS3",
++      "aliases": ["M5Stack StickS3"],
++      "buildFlag": "MARAUDER_M5STICKS3",
++      "assetSuffix": "m5sticks3",
++      "chipFamily": "ESP32-S3",
++      "esptoolChip": "esp32s3"
++    },
+     {
+       "id": "m5stack-core2-aws",
+       "displayName": "M5Stack Core2 for AWS",
+diff --git a/tools/test_installer_manifest.py b/tools/test_installer_manifest.py
+index b9528aa..73eab09 100644
+--- a/tools/test_installer_manifest.py
++++ b/tools/test_installer_manifest.py
+@@ -68,8 +68,8 @@ class InstallerManifestTests(unittest.TestCase):
+         self.assertIn("github.event_name == 'release'", installer_workflow)
+         self.assertIn('marauder-installer-assets.zip', installer_workflow)
+         self.assertNotIn('release-assets/*.bin\n', installer_workflow)
+-        self.assertEqual(len(registry["targets"]), 30)
+-        self.assertEqual(len(boards), 27)
++        self.assertEqual(len(registry["targets"]), 31)
++        self.assertEqual(len(boards), 28)
+         self.assertEqual(
+             private_flags,
+             {"MARAUDER_V8", "MARAUDER_MINI_V3", "DUAL_MINI_C5"},
+@@ -199,7 +199,7 @@ class InstallerManifestTests(unittest.TestCase):
+             self.assertEqual(release["metadataStatus"], "authoritative")
+             self.assertEqual(release["channel"], "stable")
+             self.assertEqual(release["sourceCommit"], "a" * 40)
+-            self.assertEqual(len(release["targets"]), 30)
++            self.assertEqual(len(release["targets"]), 31)
+             self.assertIn("/" + "a" * 40 + "/", release["$schema"])
+ 
+     def test_combiner_rejects_target_identity_drift(self) -> None:
+diff --git a/tools/test_m5sticks3_hardware.py b/tools/test_m5sticks3_hardware.py
+new file mode 100644
+index 0000000..788f919
+--- /dev/null
++++ b/tools/test_m5sticks3_hardware.py
+@@ -0,0 +1,47 @@
++import json
++import pathlib
++import unittest
++
++
++ROOT = pathlib.Path(__file__).resolve().parents[1]
++
++
++class M5StickS3HardwareTests(unittest.TestCase):
++    def test_pins(self):
++        config = (ROOT / "esp32_marauder/configs.h").read_text()
++        for contract in (
++            "#define C_BTN 11",
++            "#define D_BTN 12",
++            "#define SD_CS   7",
++            "#define SD_SCK  5",
++            "#define SD_MISO 4",
++            "#define SD_MOSI 6",
++            "#define I2C_SDA 47",
++            "#define I2C_SCL 48",
++        ):
++            self.assertIn(contract, config)
++
++    def test_display_setup_matches_config(self):
++        setup = (ROOT / "User_Setup_marauder_m5sticks3.h").read_text()
++        for contract in ("TFT_MOSI 39", "TFT_SCLK 40", "TFT_CS   41",
++                         "TFT_DC   45", "TFT_RST  21", "TFT_BL   38",
++                         "#define USE_HSPI_PORT"):
++            self.assertIn(contract, setup)
++
++    def test_lcd_power_is_enabled_before_the_display(self):
++        sketch = (ROOT / "esp32_marauder/esp32_marauder.ino").read_text()
++        setup = sketch[sketch.index("void setup()"):]
++        self.assertLess(setup.index("m5pm1PowerInit()"),
++                        setup.index("display_obj.RunSetup()"))
++
++    def test_build_and_installer_registration(self):
++        registry = json.loads((ROOT / "installer/targets.json").read_text())
++        self.assertIn("m5sticks3", {t["id"] for t in registry["targets"]})
++        for workflow in ("build_parallel.yml", "nightly_build.yml"):
++            contents = (ROOT / ".github/workflows" / workflow).read_text()
++            self.assertIn("MARAUDER_M5STICKS3", contents)
++            self.assertIn("User_Setup_marauder_m5sticks3.h", contents)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tools/test_release_notes.py b/tools/test_release_notes.py
+index 0304716..92d5708 100644
+--- a/tools/test_release_notes.py
++++ b/tools/test_release_notes.py
+@@ -24,7 +24,7 @@ class ReleaseNotesTests(unittest.TestCase):
+         notes = render_release_notes(targets, "stable", changes)
+         table = notes.split("## Firmware assets\n\n", 1)[1].split("\n\n", 1)[0]
+ 
+-        self.assertEqual(len(targets), 30)
++        self.assertEqual(len(targets), 31)
+         for target in targets:
+             self.assertEqual(table.count(f"`_{target['assetSuffix']}.bin`"), 1)
+             self.assertIn(target["displayName"], table)
