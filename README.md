@@ -46,7 +46,8 @@ board can be used in the meantime. See [Status](#status) and
 | Battery level (M5PM1) | tested |
 | Wi-Fi scanning, sniffing and attacks | tested (serial console) |
 | Bluetooth scanning, Apple BLE spam payloads | tested (serial console) |
-| Other BLE spam payloads (`windows`, `google`, `samsung`, `flipper`, `all`) | reboot the board (upstream bug, see below) |
+| BLE spam `google`, `flipper` | no reboot in a 90 s run |
+| BLE spam `windows`, `samsung`, `all` | reboot the board (upstream bug, see below) |
 | Settings saved across reboot | tested |
 | microSD on an external module | enabled, not tested (no module available) |
 | GPS, infrared, audio | not enabled by this port |

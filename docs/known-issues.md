@@ -2,8 +2,9 @@
 
 ## BLE Spam crashes the board for some payloads (not specific to this board)
 
-`blespam -t windows`, `-t google`, `-t samsung`, `-t flipper` and `-t all`
-reboot the board a few seconds after starting.
+`blespam -t windows`, `-t samsung` and `-t all` reboot the board about a second after
+starting. `-t google` and `-t flipper` use the same code path but did not reboot it in a
+90-second run each.
 
 This is an upstream bug, already reported and reproduced independently on
 different hardware: [justcallmekoko/ESP32Marauder#1740](https://github.com/justcallmekoko/ESP32Marauder/issues/1740).
@@ -13,8 +14,8 @@ which use a different, throttled code path, do not crash.
 
 This port does not fix it yet: the fix belongs in the shared Bluetooth code, not in a
 board-support patch. One attempt, throttling the NimBLE init/deinit cycle to once per second
-as the Apple payload does, was tested on the StickS3: the reboot happened later but still
-happened, so it is not included.
+as the Apple payload does, was tested on the StickS3: `samsung` still rebooted the board,
+only later, so it is not included.
 
 ## Factory variant without serial-over-USB (`CDCOnBoot=cdc` disabled)
 
