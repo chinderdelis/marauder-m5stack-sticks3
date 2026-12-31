@@ -18,7 +18,7 @@ git -C "$SRC" checkout -q "$COMMIT"
 
 for p in patches/*.patch; do
   echo "Applying $p"
-  git -C "$SRC" am --whitespace=nowarn "../$p" || {
+  git -C "$SRC" -c user.name=builder -c user.email=builder@localhost am --whitespace=nowarn "../$p" || {
     echo "Patch failed to apply: $p" >&2
     git -C "$SRC" am --abort || true
     exit 1

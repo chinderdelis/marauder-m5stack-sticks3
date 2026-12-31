@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the StickS3 firmware from the bootstrapped source (scripts/bootstrap.sh).
 # Downloads the Arduino ESP32 core and the pinned libraries on first run.
-# Output: dist/ (merged image, split segments, SHA256SUMS).
+# Output: dist/marauder_m5sticks3_FULL.bin and dist/SHA256SUMS.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 LOCK=upstream.lock
@@ -32,13 +32,33 @@ if [ ! -d "$DATA_DIR/packages/esp32/hardware/esp32/$CORE_VER" ]; then
     "https://espressif.github.io/arduino-esp32/package_esp32_index.json"
 fi
 
+# Same two changes to the core that the upstream workflow makes; the firmware does not link without them.
+PLATFORM="$DATA_DIR/packages/esp32/hardware/esp32/$CORE_VER/platform.txt"
+grep -q 'zmuldefs' "$PLATFORM" || \
+  sed -i 's/compiler.c.elf.extra_flags=/compiler.c.elf.extra_flags=-Wl,-zmuldefs /' "$PLATFORM"
+find "$DATA_DIR/packages/esp32/tools" -path '*esp32-arduino-libs*' -name cpp_flags \
+  -exec sed -i 's/-fexceptions/-fno-exceptions/g' {} +
+
+# Libraries and versions from the upstream workflow (.github/workflows/build_parallel.yml).
 L="$W/libs"; mkdir -p "$L"
-clone_lib() { # <dest-name> <git-url> <ref>
-  git clone --depth 1 --branch "$3" "$2" "$L/$1" 2>/dev/null || \
-  git clone --depth 1 "$2" "$L/$1"
+clone_lib() { # <dest-name> <github-repository> <tag>
+  git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$3" "https://github.com/$2.git" "$L/$1"
 }
-clone_lib TFT_eSPI https://github.com/Bodmer/TFT_eSPI.git "$TFT_ESPI_REF"
-clone_lib NimBLE-Arduino https://github.com/h2zero/NimBLE-Arduino.git "$NIMBLE_VER"
+clone_lib TFT_eSPI            Bodmer/TFT_eSPI                   "$TFT_ESPI_REF"
+clone_lib NimBLE-Arduino      h2zero/NimBLE-Arduino             "$NIMBLE_VER"
+clone_lib ESP32Ping           marian-craciunescu/ESP32Ping      1.6
+clone_lib AsyncTCP            ESP32Async/AsyncTCP               v3.4.8
+clone_lib MicroNMEA           stevemarple/MicroNMEA             v2.0.6
+clone_lib ESPAsyncWebServer   ESP32Async/ESPAsyncWebServer      v3.8.1
+clone_lib XPT2046_Touchscreen PaulStoffregen/XPT2046_Touchscreen v1.4
+clone_lib lv_arduino          lvgl/lv_arduino                   3.0.0
+clone_lib JPEGDecoder         Bodmer/JPEGDecoder                1.8.0
+clone_lib Adafruit_NeoPixel   adafruit/Adafruit_NeoPixel        1.12.0
+clone_lib ArduinoJson         bblanchon/ArduinoJson             v6.18.2
+clone_lib LinkedList          ivanseidel/LinkedList             v1.3.3
+clone_lib EspSoftwareSerial   plerup/espsoftwareserial          8.1.0
+clone_lib Adafruit_BusIO      adafruit/Adafruit_BusIO           1.15.0
+clone_lib Adafruit_MAX1704X   adafruit/Adafruit_MAX1704X        1.0.2
 cp -r "$SRC/libraries/Adafruit_TCA8418" "$L/"
 
 rm -f "$L/TFT_eSPI/User_Setup_Select.h"
@@ -51,13 +71,15 @@ SKETCH="$W/sketch/esp32_marauder"
 mkdir -p "$W/sketch"
 cp -r "$SRC/esp32_marauder" "$SKETCH"
 
+# Keep local paths out of the binary
+MAP="-ffile-prefix-map=$W=/build -ffile-prefix-map=$DATA_DIR=/toolchain"
 arduino-cli compile --fqbn "$FQBN" --libraries "$L" --build-path "$W/out" \
-  --warnings none --build-property "compiler.cpp.extra_flags=-DMARAUDER_M5STICKS3" \
+  --warnings none --build-property "compiler.cpp.extra_flags=-DMARAUDER_M5STICKS3 $MAP" \
+  --build-property "compiler.c.extra_flags=$MAP" --build-property "compiler.S.extra_flags=$MAP" \
   "$SKETCH"
 
 mkdir -p dist
 cp "$W/out/esp32_marauder.ino.merged.bin"      dist/marauder_m5sticks3_FULL.bin
 ( cd dist && sha256sum ./*.bin > SHA256SUMS )
 echo "Built. See dist/ and dist/SHA256SUMS"
-echo "Note: this is a fresh build, not the exact image released with v1.23.0+sticks3.1."
-echo "Re-test on hardware before trusting it as much as a release asset (see NOTE.md for why)."
+echo "Note: a fresh build is not byte-identical to the released image; test it on your board."
