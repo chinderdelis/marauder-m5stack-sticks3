@@ -4,6 +4,9 @@ Tested on one M5Stack StickS3, firmware built from this port's locked
 upstream commit, variant with `CDCOnBoot=cdc` (serial-over-USB enabled; see
 [../README.md](../README.md) for why that variant was chosen).
 
+The serial commands below were all run on the released image, as were the display, key and
+battery-boot checks.
+
 ## Confirmed on the physical board
 
 - Boot, display (image, colors, orientation), both buttons (KEY1 select,
@@ -13,7 +16,8 @@ upstream commit, variant with `CDCOnBoot=cdc` (serial-over-USB enabled; see
 ## Confirmed over the serial console (`/dev/ttyACM0`, 115200 baud)
 
 One command at a time, each followed by `stopscan`, watching for an
-unexpected reset:
+unexpected reset. "Confirmed" means the command ran without crashing the board; attack commands
+were run without selected targets and their radio output was not measured.
 
 - `scanall`, `sniffbeacon`, `sniffprobe`, `sniffpwn`, `sniffpinescan`,
   `sniffmultissid`, `sniffdeauth`, `sniffpmkid`, `sniffsae`, `sniffraw`,

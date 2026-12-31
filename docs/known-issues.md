@@ -2,8 +2,8 @@
 
 ## BLE Spam crashes the board for some payloads (not specific to this board)
 
-`blespam -t windows`, `-t google`, `-t samsung`, `-t flipper`, and `attack`'s
-"all payloads" variant reboot the board a second or two after starting.
+`blespam -t windows`, `-t google`, `-t samsung`, `-t flipper` and `-t all`
+reboot the board a few seconds after starting.
 
 This is an upstream bug, already reported and reproduced independently on
 different hardware: [justcallmekoko/ESP32Marauder#1740](https://github.com/justcallmekoko/ESP32Marauder/issues/1740).
@@ -11,9 +11,10 @@ The code path (`WiFiScan::executeBLESpam()` in `esp32_marauder/WiFiScan.cpp`)
 is unmodified by this port; `blespam -t sourapple` and `-t applejuice`,
 which use a different, throttled code path, do not crash.
 
-This port does not attempt to fix it: a fix belongs upstream, in the shared
-Bluetooth code, not in a board-support patch. Please track issue #1740
-rather than filing it again here.
+This port does not fix it yet: the fix belongs in the shared Bluetooth code, not in a
+board-support patch. One attempt, throttling the NimBLE init/deinit cycle to once per second
+as the Apple payload does, was tested on the StickS3: the reboot happened later but still
+happened, so it is not included.
 
 ## Factory variant without serial-over-USB (`CDCOnBoot=cdc` disabled)
 
@@ -28,16 +29,8 @@ serial-off variant, build it yourself with `scripts/build.sh` after editing
 ## No "update" install path yet
 
 This release only ships the factory image (`marauder_m5sticks3_FULL.bin`), which erases all
-settings on every install. A split update image (bootloader + partitions + application, which
-keeps settings) was prepared but not included: rebuilding it produced a binary that was not
-byte-identical to the already hardware-tested factory image. `esptool image-info` on both builds
-showed the large, address-mapped code segment (IROM, about 1.3 MB) was identical in both; only
-about 128 bytes of data placement differed, consistent with the compiler embedding the absolute
-path of the build directory (which was a different length in each build) rather than with any
-change in behavior. Rather than publish an
-update image that had not itself been re-tested on hardware, this release ships only the
-already-tested factory image. The update path will be built, flashed and confirmed on hardware
-before it is offered in a future release.
+settings on every install. An update image that keeps them will be added in a future release,
+after it has been tested on hardware.
 
 ## microSD not tested
 

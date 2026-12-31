@@ -45,13 +45,14 @@ board can be used in the meantime. See [Status](#status) and
 | Boot on battery, without USB connected | tested |
 | Battery level (M5PM1) | tested |
 | Wi-Fi scanning, sniffing and attacks | tested (serial console) |
-| Bluetooth scanning and most BLE spam payloads | tested (serial console); see caveat below |
+| Bluetooth scanning, Apple BLE spam payloads | tested (serial console) |
+| Other BLE spam payloads (`windows`, `google`, `samsung`, `flipper`, `all`) | reboot the board (upstream bug, see below) |
 | Settings saved across reboot | tested |
 | microSD on an external module | enabled, not tested (no module available) |
 | GPS, infrared, audio | not enabled by this port |
 
-One upstream bug, **not specific to this board**, reboots the device for some Bluetooth spam
-payloads (`windows`/`google`/`samsung`/`flipper`, and "all"). See
+One upstream bug, **not specific to this board**, reboots the device for those Bluetooth spam
+payloads. See
 [docs/known-issues.md](docs/known-issues.md). Full test log:
 [docs/tested-features.md](docs/tested-features.md).
 
@@ -60,7 +61,7 @@ payloads (`windows`/`google`/`samsung`/`flipper`, and "all"). See
 - An M5Stack StickS3 and a USB data cable;
 - for the [web flasher](#install-from-your-browser): Chrome or Edge on a computer;
 - for the command line: [esptool](https://github.com/espressif/esptool) 5 or later (`pip install esptool`);
-- to build from source: `git`, Python 3, and [Arduino CLI](https://arduino.github.io/arduino-cli/) with the `esp32:esp32` core.
+- to build from source: `git`, Python 3, and [Arduino CLI](https://arduino.github.io/arduino-cli/). `build.sh` downloads the Arduino ESP32 core and the libraries.
 
 ## Installation
 
@@ -138,7 +139,7 @@ Pins are in [docs/pinout.md](docs/pinout.md), hardware notes in [docs/hardware.m
 
 ```text
 patches/        the port, as one patch on top of the locked upstream commit
-scripts/        bootstrap.sh, build.sh, flash.sh, deploy-web.sh
+scripts/        bootstrap.sh, build.sh, flash.sh, check-artifacts.sh, deploy-web.sh, release.sh
 web/            web flasher page, published on Cloudflare Pages
 docs/           hardware, pinout, flashing, SD card, tested features, known issues
 upstream.lock   upstream repository, branch, commit and toolchain versions

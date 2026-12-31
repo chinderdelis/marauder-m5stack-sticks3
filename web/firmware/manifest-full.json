@@ -7,7 +7,7 @@
       "chipFamily": "ESP32-S3",
       "parts": [
         {
-          "path": "marauder_m5sticks3_FULL.bin",
+          "path": "marauder_m5sticks3_FULL.bin?v=2",
           "offset": 0
         }
       ]
