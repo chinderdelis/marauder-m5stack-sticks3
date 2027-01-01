@@ -26,7 +26,10 @@ were run without selected targets and their radio output was not measured.
   `mactrack`, `arpscan`
 - `attack -t quiet/csa/sae/beacon/deauth/probe/rickroll/funny/ridbcast/badmsg/sleep`
 - `sniffbt -t airtag/ibeacon/flipper/flock/meta`, `sniffskim`, `blerp -s`
-- `blespam -t sourapple`, `blespam -t applejuice`
+- `blespam -t sourapple`, `blespam -t applejuice`, `blespam -t google`,
+  `blespam -t flipper`, `blespam -t samsung`, `blespam -t windows`,
+  `blespam -t all` (the last three used to crash the board: fixed in
+  `v1.23.0+sticks3.2`, see `docs/known-issues.md`)
 - `led -p rainbow`, `brightness -s 5`, `backupstatus`, `ls /`,
   `geofence list`, `ssid`, `evilportal`
 - Battery level reporting (M5PM1), settings persisted across `reboot`
