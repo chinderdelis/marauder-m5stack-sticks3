@@ -32,9 +32,9 @@ board can be used in the meantime. See [Status](#status) and
 |---|---|
 | Upstream base | `develop` at commit [`52b7e1d`](https://github.com/justcallmekoko/ESP32Marauder/commit/52b7e1dbb9abdcd62a1264a942153b5d552c1420) (see `upstream.lock`) |
 | Toolchain | Arduino ESP32 core 3.3.4, TFT_eSPI V2.5.34, NimBLE-Arduino 2.3.8 |
-| Release | `v1.23.0+sticks3.1` |
-| Patches | 1, in `patches/` |
-| Application size | about 1.73 MB of a 1.92 MB application partition (87%) |
+| Release | `v1.23.0+sticks3.2` |
+| Patches | 2, in `patches/` |
+| Application size | about 1.73 MB of a 1.92 MB application partition (88%) |
 | Hardware tested on | one M5Stack StickS3 |
 
 ## What works on this board

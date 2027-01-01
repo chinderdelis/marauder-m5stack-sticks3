@@ -1,21 +1,24 @@
 # Known issues
 
-## BLE Spam crashes the board for some payloads (not specific to this board)
+## BLE Spam crash (fixed in `v1.23.0+sticks3.2`)
 
-`blespam -t windows`, `-t samsung` and `-t all` reboot the board about a second after
-starting. `-t google` and `-t flipper` use the same code path but did not reboot it in a
-90-second run each.
+`blespam -t windows`, `-t samsung` and `-t all` used to reboot the board about a second
+after starting (`-t google` and `-t flipper` used the same code path but did not reboot
+it). This was an upstream bug, reported and reproduced independently on different
+hardware: [justcallmekoko/ESP32Marauder#1740](https://github.com/justcallmekoko/ESP32Marauder/issues/1740).
 
-This is an upstream bug, already reported and reproduced independently on
-different hardware: [justcallmekoko/ESP32Marauder#1740](https://github.com/justcallmekoko/ESP32Marauder/issues/1740).
-The code path (`WiFiScan::executeBLESpam()` in `esp32_marauder/WiFiScan.cpp`)
-is unmodified by this port; `blespam -t sourapple` and `-t applejuice`,
-which use a different, throttled code path, do not crash.
+Root cause, found with live JTAG/GDB debugging on an M5Stack StickS3: NimBLE-Arduino's
+internal housekeeping timer (`ble_hs_timer`) is not fully stopped by `NimBLEDevice::deinit()`.
+Calling `deinit()` immediately followed by `init()`, as these payloads did on every single
+call, let the next host task run an already-queued timer event with a now-cleared callback
+pointer, crashing with `Guru Meditation Error (InstrFetchProhibited)` at address zero.
 
-This port does not fix it yet: the fix belongs in the shared Bluetooth code, not in a
-board-support patch. One attempt, throttling the NimBLE init/deinit cycle to once per second
-as the Apple payload does, was tested on the StickS3: `samsung` still rebooted the board,
-only later, so it is not included.
+Fix, applied in `patches/0002-Fix-BLE-spam-crash-by-not-tearing-down-the-BLE-stack.patch`:
+these payloads now share a single init/deinit gate and keep the BLE stack initialized across
+calls, tearing it down and back up only about once a second instead of on every packet, the
+same pattern the unaffected `Apple` payload already used. Tested on the StickS3: `samsung`
+and `windows` for 30-90 seconds each, `all` for 120 seconds, with no regressions on
+`sourapple`, `applejuice`, `google`, `flipper`, `sniffbt` and `scanall`.
 
 ## Factory variant without serial-over-USB (`CDCOnBoot=cdc` disabled)
 

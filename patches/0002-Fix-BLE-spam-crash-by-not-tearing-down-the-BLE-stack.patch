@@ -1,0 +1,199 @@
+From 4239164fd87882272da307013dc32ece6e9adb8f Mon Sep 17 00:00:00 2001
+From: chinderdelis <chinderdelis@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 12:12:50 +0100
+Subject: [PATCH] Fix BLE spam crash by not tearing down the BLE stack every
+ packet
+
+Microsoft, Google, Samsung, FlipperZero, Apple and Apple2 BLE spam payloads
+used to call NimBLEDevice::deinit() immediately followed by init() on every
+single call. This hits a NimBLE-Arduino bug where its internal housekeeping
+timer (ble_hs_timer) is not fully stopped by deinit(): the new host task can
+run an already-queued event with a now-cleared callback pointer and crash
+(Guru Meditation Error, InstrFetchProhibited, jump to address zero).
+
+Confirmed live with JTAG/GDB on an M5Stack StickS3: the crashing event is
+&ble_hs_timer.ev with a NULL callback, in NimBLEDevice::host_task() ->
+nimble_port_run().
+
+Fix: these payloads now share a single init/deinit gate (ble_initialized,
+last_ble_spam_update) and keep the BLE stack initialized across calls,
+tearing it down and back up only about once a second instead of on every
+packet, the same pattern the unaffected Apple payload already used. The gate
+timestamp is now set as soon as initialization happens, so a single call can
+no longer satisfy both the init and the deinit condition at once; this
+matters for 'blespam -t all', which calls several of these payloads back to
+back in the same tick.
+
+Verified on hardware: blespam -t samsung/windows run 30-90s with no reboot
+(previously crashed within ~1s), blespam -t all runs 120s with no reboot
+(previously crashed almost immediately). No regression observed on
+sourapple, applejuice, google, flipper, sniffbt or scanall.
+---
+ esp32_marauder/WiFiScan.cpp | 98 +++++++++++++++++++++++++++----------
+ esp32_marauder/WiFiScan.h   |  1 +
+ 2 files changed, 74 insertions(+), 25 deletions(-)
+
+diff --git a/esp32_marauder/WiFiScan.cpp b/esp32_marauder/WiFiScan.cpp
+index 4504660..dd35e51 100644
+--- a/esp32_marauder/WiFiScan.cpp
++++ b/esp32_marauder/WiFiScan.cpp
+@@ -5991,18 +5991,38 @@ void WiFiScan::executeBLESpam(EBLEPayloadType type) {
+     uint8_t macAddr[6];
+     generateRandomMac(macAddr);
+ 
++    // Fix (2027-01-01): Apple2 ("Apple Juice") used to do a full init()/deinit() on every
++    // single call, same as Apple did before and same as the Microsoft/Google/Samsung/
++    // FlipperZero group below did. blespam -t all calls all of these one after another in
++    // the same tick; mixing an unconditional deinit()+init() (Apple2) right next to another
++    // payload's init() re-triggers the same NimBLE-Arduino ble_hs_timer bug (see the note on
++    // the shared branch below) even though each payload is fine on its own. Apple, Apple2 and
++    // the shared group now all gate their init()/deinit() on the same this->last_ble_spam_update
++    // / this->ble_initialized pair, so "all" keeps the BLE stack up across all of them and only
++    // tears it down and back up about once a second, matching the only pattern confirmed not to
++    // crash on real hardware.
+     if (type == Apple2) {
+-      this->setBaseMacAddress(macAddr);
+-      NimBLEDevice::init("");
+-      #ifdef HAS_NIMBLE_2
+-        if (!NimBLEDevice::setPower(20))
+-          Serial.println("Failed to set NimBLE output power");
+-      #endif
+-      NimBLEServer *pServer = NimBLEDevice::createServer();
++      if ((now_time - this->last_ble_spam_update > 1000) || (this->last_ble_spam_update == 0) || (!this->ble_initialized)) {
++        this->setBaseMacAddress(macAddr);
++        NimBLEDevice::init("");
++        #ifdef HAS_NIMBLE_2
++          if (!NimBLEDevice::setPower(20))
++            Serial.println("Failed to set NimBLE output power");
++        #endif
++        NimBLEServer *pServer = NimBLEDevice::createServer();
+ 
+-      pAdvertising = pServer->getAdvertising();
++        pAdvertising = pServer->getAdvertising();
+ 
+-      delay(10);
++        delay(40);
++
++        // Mark "just (re)initialized now", so the deinit check below this same call cannot
++        // also fire: otherwise, on the very first call (when last_ble_spam_update is still 0),
++        // both the init and the deinit condition are true in the same call, and the NEXT call
++        // (a different payload type, when blespam -t all chains several in one tick) re-inits
++        // immediately after that deinit, hitting the exact same NimBLE crash.
++        this->last_ble_spam_update = now_time;
++        this->ble_initialized = true;
++      }
+ 
+       NimBLEAdvertisementData advertisementData = this->GetUniversalAdvertisementData(Apple);
+       pAdvertising->setAdvertisementData(advertisementData);
+@@ -6024,12 +6044,14 @@ void WiFiScan::executeBLESpam(EBLEPayloadType type) {
+       delay(500);
+       pAdvertising->stop();
+ 
+-      delay(10);
+-
+-      NimBLEDevice::deinit();
++      if (now_time - this->last_ble_spam_update > 1000) {
++        this->last_ble_spam_update = now_time;
++        NimBLEDevice::deinit();
++        this->ble_initialized = false;
++      }
+     }
+     else if (type == Apple) {
+-      if ((now_time - this->last_sour_apple_update > 1000) || (this->last_sour_apple_update == 0) || (!this->ble_initialized)) {
++      if ((now_time - this->last_ble_spam_update > 1000) || (this->last_ble_spam_update == 0) || (!this->ble_initialized)) {
+         this->setBaseMacAddress(macAddr);
+ 
+         NimBLEDevice::init("");
+@@ -6046,6 +6068,9 @@ void WiFiScan::executeBLESpam(EBLEPayloadType type) {
+         NimBLEAdvertisementData advertisementData = this->GetUniversalAdvertisementData(Apple);
+         pAdvertising->setAdvertisementData(advertisementData);
+ 
++        // See the comment above the Apple2 case: mark "just initialized" immediately so the
++        // deinit check right below can never also fire in this same call.
++        this->last_ble_spam_update = now_time;
+         this->ble_initialized = true;
+       }
+ 
+@@ -6053,8 +6078,8 @@ void WiFiScan::executeBLESpam(EBLEPayloadType type) {
+       delay(60);
+       pAdvertising->stop();
+ 
+-      if ((now_time - this->last_sour_apple_update > 1000) || (this->last_sour_apple_update == 0)) {
+-        this->last_sour_apple_update = now_time;
++      if (now_time - this->last_ble_spam_update > 1000) {
++        this->last_ble_spam_update = now_time;
+         NimBLEDevice::deinit();
+         this->ble_initialized = false;
+       }
+@@ -6101,26 +6126,49 @@ void WiFiScan::executeBLESpam(EBLEPayloadType type) {
+              (type == Google) ||
+              (type == Samsung) ||
+              (type == FlipperZero)) {
+-      this->setBaseMacAddress(macAddr);
++      // Fix attempt (2027-01-01): calling NimBLEDevice::deinit() immediately followed by
++      // init() on every single call (the previous behavior here) hits a NimBLE-Arduino bug:
++      // its internal housekeeping timer (ble_hs_timer) is not fully stopped by deinit(), and
++      // the new host task can run its already-queued event with a now-cleared callback
++      // pointer, crashing (confirmed live with JTAG/GDB: event == &ble_hs_timer.ev, fn == NULL).
++      // Apple's payload avoids this by keeping the BLE stack initialized between calls and
++      // only redoing init()/deinit() about once a second; do the same here instead of tearing
++      // the stack down and back up on every packet.
++      if ((now_time - this->last_ble_spam_update > 1000) || (this->last_ble_spam_update == 0) || (!this->ble_initialized)) {
++        this->setBaseMacAddress(macAddr);
+ 
+-      NimBLEDevice::init("");
++        NimBLEDevice::init("");
+ 
+-      #ifdef HAS_NIMBLE_2
+-        if (!NimBLEDevice::setPower(20))
+-          Serial.println("Failed to set NimBLE output power");
+-      #endif
++        #ifdef HAS_NIMBLE_2
++          if (!NimBLEDevice::setPower(20))
++            Serial.println("Failed to set NimBLE output power");
++        #endif
+ 
+-      NimBLEServer *pServer = NimBLEDevice::createServer();
++        NimBLEServer *pServer = NimBLEDevice::createServer();
+ 
+-      pAdvertising = pServer->getAdvertising();
++        pAdvertising = pServer->getAdvertising();
++
++        // Same 40 ms yield the Apple payload uses here, right after init: see the comment in
++        // NimBLEDevice::onSync() in the library itself about this exact window.
++        delay(40);
++
++        // See the comment above the Apple2 case: mark "just initialized" immediately so the
++        // deinit check right below can never also fire in this same call.
++        this->last_ble_spam_update = now_time;
++        this->ble_initialized = true;
++      }
+ 
+       NimBLEAdvertisementData advertisementData = this->GetUniversalAdvertisementData(type);
+       pAdvertising->setAdvertisementData(advertisementData);
+       pAdvertising->start();
+-      delay(10);
++      delay(60);
+       pAdvertising->stop();
+ 
+-      NimBLEDevice::deinit();
++      if (now_time - this->last_ble_spam_update > 1000) {
++        this->last_ble_spam_update = now_time;
++        NimBLEDevice::deinit();
++        this->ble_initialized = false;
++      }
+     }
+   #endif
+ }
+diff --git a/esp32_marauder/WiFiScan.h b/esp32_marauder/WiFiScan.h
+index a280f7a..c673b9a 100644
+--- a/esp32_marauder/WiFiScan.h
++++ b/esp32_marauder/WiFiScan.h
+@@ -565,6 +565,7 @@ class WiFiScan
+     marauder::GpsTrackerStats gps_tracker_stats;
+     uint32_t last_ui_update = 0;
+     uint32_t last_sour_apple_update = 0;
++    uint32_t last_ble_spam_update = 0;
+     uint32_t last_ibeacon_ui_update = 0;
+     bool run_setup = true;
+     void initWiFi(uint8_t scan_mode);

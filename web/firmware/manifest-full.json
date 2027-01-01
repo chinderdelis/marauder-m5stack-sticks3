@@ -1,13 +1,13 @@
 {
   "name": "ESP32 Marauder for M5Stack StickS3",
-  "version": "v1.23.0+sticks3.1",
+  "version": "v1.23.0+sticks3.2",
   "new_install_prompt_erase": true,
   "builds": [
     {
       "chipFamily": "ESP32-S3",
       "parts": [
         {
-          "path": "marauder_m5sticks3_FULL.bin?v=2",
+          "path": "marauder_m5sticks3_FULL.bin?v=3",
           "offset": 0
         }
       ]
